@@ -33,3 +33,7 @@ Thumbs.db
 # Temporary files
 tmp/
 temp/
+
+# Uploaded images (keep folder, ignore contents)
+/uploads/*
+!/uploads/.gitkeep
