@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/cloudinary/cloudinary-go/v2"
 	"net/http"
 	"regexp"
 	"sort"
@@ -19,6 +20,7 @@ import (
 type Studio struct {
 	DB        *mongo.Database
 	UploadDir string
+	Cloud     *cloudinary.Cloudinary // nil => store uploads on local disk
 }
 
 var nameRe = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)

@@ -72,6 +72,16 @@ func (s *Studio) UploadFile(c *gin.Context) {
 	}
 	name := fmt.Sprintf("%d-%s%s", time.Now().UnixMilli(), base, ext)
 
+	if s.Cloud != nil {
+		info, err := s.cloudUpload(c.Request.Context(), src, strings.TrimSuffix(name, ext))
+		if err != nil {
+			fail(c, http.StatusBadGateway, err)
+			return
+		}
+		c.JSON(http.StatusCreated, info)
+		return
+	}
+
 	dst, err := os.OpenFile(filepath.Join(s.UploadDir, name), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
 		fail(c, http.StatusInternalServerError, err)
@@ -86,6 +96,15 @@ func (s *Studio) UploadFile(c *gin.Context) {
 }
 
 func (s *Studio) ListFiles(c *gin.Context) {
+	if s.Cloud != nil {
+		files, err := s.cloudList(c.Request.Context())
+		if err != nil {
+			fail(c, http.StatusBadGateway, err)
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"files": files})
+		return
+	}
 	entries, err := os.ReadDir(s.UploadDir)
 	if err != nil {
 		fail(c, http.StatusInternalServerError, err)
@@ -111,6 +130,14 @@ func (s *Studio) DeleteFile(c *gin.Context) {
 	// filepath.Base blocks path traversal like ../../x
 	if name != filepath.Base(name) || strings.HasPrefix(name, ".") {
 		fail(c, http.StatusBadRequest, errors.New("invalid file name"))
+		return
+	}
+	if s.Cloud != nil {
+		if err := s.cloudDelete(c.Request.Context(), name); err != nil {
+			fail(c, http.StatusBadGateway, err)
+			return
+		}
+		c.Status(http.StatusNoContent)
 		return
 	}
 	if err := os.Remove(filepath.Join(s.UploadDir, name)); err != nil {

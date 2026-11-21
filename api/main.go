@@ -25,7 +25,7 @@ func main() {
 
 	r := routes.Setup(cfg, client.Database(cfg.DBName))
 	log.Printf("Portfolio studio API listening on http://localhost:%s (db=%s)", cfg.Port, cfg.DBName)
-	if err := r.Run("127.0.0.1:" + cfg.Port); err != nil {
+	if err := r.Run(":" + cfg.Port); err != nil {
 		log.Fatal(err)
 	}
 }

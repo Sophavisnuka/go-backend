@@ -1,6 +1,8 @@
 package routes
 
 import (
+	"github.com/cloudinary/cloudinary-go/v2"
+	"log"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -17,6 +19,16 @@ func Setup(cfg config.Config, db *mongo.Database) *gin.Engine {
 	r.Use(middleware.CORS(cfg.AllowedOrigins))
 
 	s := &handlers.Studio{DB: db, UploadDir: cfg.UploadDir}
+	if cfg.CloudinaryURL != "" {
+		cld, err := cloudinary.NewFromURL(cfg.CloudinaryURL)
+		if err != nil {
+			log.Fatalf("invalid CLOUDINARY_URL: %v", err)
+		}
+		s.Cloud = cld
+		log.Println("uploads: Cloudinary")
+	} else {
+		log.Println("uploads: local disk (" + cfg.UploadDir + ")")
+	}
 
 	r.GET("/api/health", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"status": "ok"}) })
 

@@ -13,6 +13,7 @@ type Config struct {
 	UploadDir      string
 	AllowedOrigins []string
 	AdminToken     string
+	CloudinaryURL  string // cloudinary://KEY:SECRET@CLOUD_NAME; empty => local disk
 }
 
 // Load reads .env (if present) and then the process environment.
@@ -29,6 +30,7 @@ func Load() Config {
 		UploadDir:      get("UPLOAD_DIR", "uploads"),
 		AllowedOrigins: origins,
 		AdminToken:     os.Getenv("ADMIN_TOKEN"),
+		CloudinaryURL:  get("CLOUDINARY_URL", ""),
 	}
 }
 
