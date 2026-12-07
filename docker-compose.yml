@@ -1,0 +1,45 @@
+# Microservice demo. Uses its own local database and disk, never Atlas or Cloudinary.
+name: portfolio-microservices
+
+services:
+  gateway:
+    build: { context: ., args: { SERVICE: gateway } }
+    environment:
+      PORT: "8080"
+      CONTENT_URL: http://content:8081
+      MEDIA_URL: http://media:8082
+    ports:
+      # Only this machine can reach it: the demo has no ADMIN_TOKEN.
+      - "127.0.0.1:8080:8080"
+    depends_on: [content, media]
+
+  content:
+    build: { context: ., args: { SERVICE: content } }
+    environment:
+      PORT: "8081"
+      MONGO_URI: mongodb://mongo:27017
+      DB_NAME: portfolio
+    depends_on:
+      mongo: { condition: service_healthy }
+
+  media:
+    build: { context: ., args: { SERVICE: media } }
+    environment:
+      PORT: "8082"
+      UPLOAD_DIR: /data/uploads
+    volumes:
+      - uploads:/data/uploads
+
+  mongo:
+    image: mongo:7
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  mongo-data:
+  uploads:

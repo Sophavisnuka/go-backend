@@ -13,12 +13,38 @@ import (
 	"go-backend/middleware"
 )
 
+// Setup builds the all-in-one API (`go run ./api`).
 func Setup(cfg config.Config, db *mongo.Database) *gin.Engine {
+	r := newEngine(cfg)
+	addMedia(r, cfg)
+	addContent(r, cfg, db)
+	return r
+}
+
+// Content builds the content service: collections and documents (needs MongoDB).
+func Content(cfg config.Config, db *mongo.Database) *gin.Engine {
+	r := newEngine(cfg)
+	addContent(r, cfg, db)
+	return r
+}
+
+// Media builds the media service: uploaded files (no database).
+func Media(cfg config.Config) *gin.Engine {
+	r := newEngine(cfg)
+	addMedia(r, cfg)
+	return r
+}
+
+func newEngine(cfg config.Config) *gin.Engine {
 	r := gin.Default()
 	r.MaxMultipartMemory = 8 << 20
 	r.Use(middleware.CORS(cfg.AllowedOrigins))
+	r.GET("/api/health", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"status": "ok"}) })
+	return r
+}
 
-	s := &handlers.Studio{DB: db, UploadDir: cfg.UploadDir}
+func addMedia(r *gin.Engine, cfg config.Config) {
+	s := &handlers.Studio{UploadDir: cfg.UploadDir}
 	if cfg.CloudinaryURL != "" {
 		cld, err := cloudinary.NewFromURL(cfg.CloudinaryURL)
 		if err != nil {
@@ -30,10 +56,19 @@ func Setup(cfg config.Config, db *mongo.Database) *gin.Engine {
 		log.Println("uploads: local disk (" + cfg.UploadDir + ")")
 	}
 
-	r.GET("/api/health", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"status": "ok"}) })
-
 	// Uploaded images are public so the portfolio site and the studio can display them.
 	r.StaticFS("/uploads", gin.Dir(cfg.UploadDir, false))
+
+	admin := r.Group("/api/admin", middleware.AdminAuth(cfg.AdminToken))
+	{
+		admin.GET("/files", s.ListFiles)
+		admin.POST("/files", s.UploadFile)
+		admin.DELETE("/files/:name", s.DeleteFile)
+	}
+}
+
+func addContent(r *gin.Engine, cfg config.Config, db *mongo.Database) {
+	s := &handlers.Studio{DB: db}
 
 	// Read-only endpoints for the public portfolio site (no auth, GET only).
 	r.GET("/api/public/:name", s.ListDocuments)
@@ -51,10 +86,5 @@ func Setup(cfg config.Config, db *mongo.Database) *gin.Engine {
 		admin.GET("/collections/:name/documents/:id", s.GetDocument)
 		admin.PUT("/collections/:name/documents/:id", s.UpdateDocument)
 		admin.DELETE("/collections/:name/documents/:id", s.DeleteDocument)
-
-		admin.GET("/files", s.ListFiles)
-		admin.POST("/files", s.UploadFile)
-		admin.DELETE("/files/:name", s.DeleteFile)
 	}
-	return r
 }
